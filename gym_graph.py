@@ -4,6 +4,8 @@ from __future__ import annotations
 import csv
 import json
 import os
+import subprocess
+import sys
 from collections import defaultdict
 from datetime import datetime, timedelta
 from urllib.request import Request, urlopen
@@ -126,3 +128,41 @@ def render_graph(csv_path, png_path):
     fig.tight_layout()
     fig.savefig(png_path, dpi=120)
     plt.close(fig)
+
+
+def delete_scheduled_task(task_name=TASK_NAME):
+    """Remove our own Windows scheduled task; ignore if it does not exist."""
+    try:
+        subprocess.run(
+            ["schtasks", "/Delete", "/TN", task_name, "/F"],
+            capture_output=True, check=False,
+        )
+    except OSError:
+        pass  # not on Windows / schtasks unavailable
+
+
+def main(csv_path="data/counts.csv", png_path="data/occupancy.png", now=None):
+    """One collection cycle. Returns 0 on success/stop, 1 on error."""
+    if now is None:
+        now = datetime.now()
+
+    if window_expired(earliest_timestamp(csv_path), now):
+        print("Collection window complete; removing scheduled task.")
+        delete_scheduled_task()
+        return 0
+
+    try:
+        raw = fetch_counts()
+        rows = parse_records(raw, now.isoformat(timespec="seconds"))
+    except Exception as exc:  # network/HTTP/JSON — skip this hour
+        print(f"Fetch failed, skipping this run: {exc}", file=sys.stderr)
+        return 1
+
+    append_rows(csv_path, rows)
+    render_graph(csv_path, png_path)
+    print(f"Recorded {len(rows)} locations at {now.isoformat(timespec='seconds')}.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

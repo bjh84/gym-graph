@@ -128,3 +128,46 @@ def test_render_graph_produces_png(tmp_path):
     png_path = tmp_path / "occupancy.png"
     gym_graph.render_graph(str(csv_path), str(png_path))
     assert png_path.exists() and png_path.stat().st_size > 0
+
+
+def test_main_stops_when_window_expired(tmp_path):
+    csv_path = tmp_path / "counts.csv"
+    row = {c: "" for c in gym_graph.CSV_COLUMNS}
+    row["timestamp"] = "2026-07-01T12:00:00"   # >7 days before `now` below
+    row["location"] = "Gym A"
+    row["pct_occupancy"] = 30.0
+    gym_graph.append_rows(str(csv_path), [row])
+
+    with mock.patch("gym_graph.fetch_counts") as fetch, \
+         mock.patch("gym_graph.delete_scheduled_task") as deltask:
+        rc = gym_graph.main(str(csv_path), str(tmp_path / "g.png"),
+                            now=datetime(2026, 7, 21, 12, 0, 0))
+    assert rc == 0
+    fetch.assert_not_called()          # did not collect
+    deltask.assert_called_once()       # removed its own task
+
+
+def test_main_collects_and_graphs(tmp_path):
+    csv_path = tmp_path / "counts.csv"
+    png_path = tmp_path / "g.png"
+    payload = [{"LocationName": "Gym A", "FacilityName": "F", "TotalCapacity": 50,
+                "LastCount": 25, "IsClosed": False}]
+    with mock.patch("gym_graph.fetch_counts", return_value=payload), \
+         mock.patch("gym_graph.delete_scheduled_task") as deltask:
+        rc = gym_graph.main(str(csv_path), str(png_path),
+                            now=datetime(2026, 7, 21, 12, 0, 0))
+    assert rc == 0
+    deltask.assert_not_called()
+    assert png_path.exists()
+    with open(csv_path, newline="", encoding="utf-8") as f:
+        data = list(csv.DictReader(f))
+    assert data[0]["location"] == "Gym A"
+    assert data[0]["pct_occupancy"] == "50.0"
+
+
+def test_main_returns_1_on_fetch_error(tmp_path):
+    with mock.patch("gym_graph.fetch_counts", side_effect=OSError("boom")):
+        rc = gym_graph.main(str(tmp_path / "c.csv"), str(tmp_path / "g.png"),
+                            now=datetime(2026, 7, 21, 12, 0, 0))
+    assert rc == 1
+    assert not (tmp_path / "c.csv").exists()   # nothing written on failure
