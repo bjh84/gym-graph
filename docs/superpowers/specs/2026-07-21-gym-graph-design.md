@@ -84,6 +84,24 @@ the API's `LastUpdatedDateAndTime` lags.
 - Title includes the latest fetch timestamp; gridlines for readability.
 - Regenerated fresh from the entire CSV on every run.
 
+## Auto-stop after one week
+
+Collection stops automatically after ~7 days, via two independent mechanisms:
+
+1. **Task Scheduler end date.** The `schtasks` registration includes an end date
+   7 days out (`/ED`), so Windows stops triggering the task on its own.
+2. **Script self-guard.** At the start of each run, the script reads the earliest
+   `timestamp` in `data/counts.csv`. If that first data point is more than 7 days
+   old, the script:
+   - skips fetching/storing (no new data),
+   - deletes its own scheduled task (`schtasks /Delete /TN <name> /F`),
+   - logs "collection complete" and exits, leaving the existing CSV and PNG intact.
+
+The run-duration (7 days) and the scheduled-task name are module-level constants
+so both the self-guard and the README's `schtasks` command stay in sync. On the
+very first run the CSV does not yet exist, so the self-guard is skipped and
+collection proceeds normally.
+
 ## Error handling
 
 - Network/HTTP failure or invalid JSON: log the error and exit without writing
@@ -96,7 +114,8 @@ the API's `LastUpdatedDateAndTime` lags.
 
 - `run_hourly.bat` wraps `py gym_graph.py` executed from the project directory.
 - README documents a `schtasks` command to register an hourly Windows Task
-  pointing at the batch file. The user runs this once; Windows handles the rest.
+  pointing at the batch file, including an end date 7 days out (`/ED`). The user
+  runs this once; Windows handles the rest and stops after a week.
 
 ## Testing
 
@@ -104,6 +123,9 @@ the API's `LastUpdatedDateAndTime` lags.
   against a saved sample JSON fixture (`tests/sample_counts.json`) — no network.
 - Unit-test CSV append (header written once, rows appended correctly).
 - Smoke-test graphing: runs without error on sample data and produces a PNG.
+- Unit-test the self-guard "is collection window expired?" check (given an
+  earliest timestamp, decide stop vs. continue) against fixed dates — no network,
+  no actual task deletion.
 
 ## Project layout
 
