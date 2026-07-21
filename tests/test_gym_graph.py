@@ -33,7 +33,8 @@ def test_pct_occupancy_empty_gym():
 
 
 def test_parse_records_maps_fields():
-    raw = json.load(open(SAMPLE, encoding="utf-8"))
+    with open(SAMPLE, encoding="utf-8") as f:
+        raw = json.load(f)
     rows = gym_graph.parse_records(raw, "2026-07-21T17:00:00")
     assert len(rows) == 2
     first = rows[0]
@@ -47,14 +48,16 @@ def test_parse_records_maps_fields():
 
 
 def test_parse_records_zero_capacity_blank_pct():
-    raw = json.load(open(SAMPLE, encoding="utf-8"))
+    with open(SAMPLE, encoding="utf-8") as f:
+        raw = json.load(f)
     rows = gym_graph.parse_records(raw, "2026-07-21T17:00:00")
     assert rows[1]["pct_occupancy"] is None
     assert rows[1]["is_closed"] is True
 
 
 def test_parse_records_keys_match_columns():
-    raw = json.load(open(SAMPLE, encoding="utf-8"))
+    with open(SAMPLE, encoding="utf-8") as f:
+        raw = json.load(f)
     rows = gym_graph.parse_records(raw, "2026-07-21T17:00:00")
     assert list(rows[0].keys()) == gym_graph.CSV_COLUMNS
 
@@ -171,3 +174,17 @@ def test_main_returns_1_on_fetch_error(tmp_path):
                             now=datetime(2026, 7, 21, 12, 0, 0))
     assert rc == 1
     assert not (tmp_path / "c.csv").exists()   # nothing written on failure
+
+
+def test_delete_scheduled_task_invokes_schtasks():
+    with mock.patch("gym_graph.subprocess.run") as run:
+        gym_graph.delete_scheduled_task()
+    run.assert_called_once()
+    args, kwargs = run.call_args
+    assert args[0] == ["schtasks", "/Delete", "/TN", "GymGraphHourly", "/F"]
+    assert kwargs["check"] is False
+
+
+def test_delete_scheduled_task_swallows_oserror():
+    with mock.patch("gym_graph.subprocess.run", side_effect=OSError("boom")):
+        gym_graph.delete_scheduled_task()   # must not raise

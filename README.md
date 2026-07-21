@@ -25,7 +25,8 @@ Registers a task that runs every hour and automatically stops after 7 days
 with 7 days from today (format `MM/DD/YYYY`):
 
 ```powershell
-schtasks /Create /TN "GymGraphHourly" /TR "\"%CD%\run_hourly.bat\"" /SC HOURLY /ED 07/28/2026 /F
+$bat = Join-Path $PWD "run_hourly.bat"
+schtasks /Create /TN "GymGraphHourly" /TR "`"$bat`"" /SC HOURLY /ED 07/28/2026 /F
 ```
 
 The script also self-stops: on any run where the oldest data point is more than
