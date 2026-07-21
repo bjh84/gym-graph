@@ -115,3 +115,16 @@ def test_fetch_counts_parses_json():
     # verify a Request with User-Agent was used
     req = m.call_args[0][0]
     assert req.get_header("User-agent") == gym_graph.USER_AGENT
+
+
+def test_render_graph_produces_png(tmp_path):
+    csv_path = tmp_path / "counts.csv"
+    rows = []
+    for hour, pct in [("2026-07-21T12:00:00", 40.0), ("2026-07-21T13:00:00", 55.0)]:
+        r = {c: "" for c in gym_graph.CSV_COLUMNS}
+        r.update(timestamp=hour, location="Gym A", pct_occupancy=pct)
+        rows.append(r)
+    gym_graph.append_rows(str(csv_path), rows)
+    png_path = tmp_path / "occupancy.png"
+    gym_graph.render_graph(str(csv_path), str(png_path))
+    assert png_path.exists() and png_path.stat().st_size > 0

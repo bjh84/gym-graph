@@ -4,8 +4,13 @@ from __future__ import annotations
 import csv
 import json
 import os
+from collections import defaultdict
 from datetime import datetime, timedelta
 from urllib.request import Request, urlopen
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
 
 API_URL = (
     "https://goboardapi.azurewebsites.net/api/FacilityCount/"
@@ -86,3 +91,38 @@ def window_expired(earliest, now, run_days=RUN_DAYS):
     if earliest is None:
         return False
     return now - earliest > timedelta(days=run_days)
+
+
+def render_graph(csv_path, png_path):
+    """Regenerate the occupancy-over-time PNG from the full CSV."""
+    series = defaultdict(list)  # location -> list[(datetime, pct)]
+    latest = None
+    with open(csv_path, newline="", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            pct = row.get("pct_occupancy")
+            if not pct:
+                continue
+            ts = datetime.fromisoformat(row["timestamp"])
+            series[row["location"]].append((ts, float(pct)))
+            latest = ts if latest is None or ts > latest else latest
+
+    fig, ax = plt.subplots(figsize=(12, 7))
+    for location in sorted(series):
+        points = sorted(series[location])
+        xs = [p[0] for p in points]
+        ys = [p[1] for p in points]
+        ax.plot(xs, ys, marker="o", markersize=3, label=location)
+
+    ax.set_xlabel("Time")
+    ax.set_ylabel("Occupancy (%)")
+    ax.set_ylim(0, 100)
+    title = "Northeastern Rec Facility Occupancy"
+    if latest is not None:
+        title += f" (updated {latest.isoformat(timespec='minutes')})"
+    ax.set_title(title)
+    ax.grid(True, alpha=0.3)
+    ax.legend(fontsize="small", loc="upper left")
+    fig.autofmt_xdate()
+    fig.tight_layout()
+    fig.savefig(png_path, dpi=120)
+    plt.close(fig)
