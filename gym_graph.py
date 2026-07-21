@@ -1,6 +1,9 @@
 """Fetch Northeastern rec-facility live counts, store to CSV, graph to PNG."""
 from __future__ import annotations
 
+import csv
+import os
+
 API_URL = (
     "https://goboardapi.azurewebsites.net/api/FacilityCount/"
     "GetCountsByAccount?AccountAPIKey=2a2be0d8-df10-4a48-bedd-b3bc0cd628e7"
@@ -44,3 +47,14 @@ def parse_records(raw, timestamp):
             "is_closed": rec.get("IsClosed"),
         })
     return rows
+
+
+def append_rows(csv_path, rows):
+    """Append row dicts to CSV, writing a header if the file is new."""
+    os.makedirs(os.path.dirname(csv_path) or ".", exist_ok=True)
+    file_exists = os.path.exists(csv_path)
+    with open(csv_path, "a", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=CSV_COLUMNS)
+        if not file_exists:
+            writer.writeheader()
+        writer.writerows(rows)

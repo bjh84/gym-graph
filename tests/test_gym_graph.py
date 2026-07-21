@@ -1,3 +1,4 @@
+import csv
 import json
 import os
 import gym_graph
@@ -53,3 +54,22 @@ def test_parse_records_keys_match_columns():
     raw = json.load(open(SAMPLE, encoding="utf-8"))
     rows = gym_graph.parse_records(raw, "2026-07-21T17:00:00")
     assert list(rows[0].keys()) == gym_graph.CSV_COLUMNS
+
+
+def test_append_rows_writes_header_once(tmp_path):
+    path = tmp_path / "data" / "counts.csv"
+    row = {c: "" for c in gym_graph.CSV_COLUMNS}
+    row["location"] = "A"
+    gym_graph.append_rows(str(path), [row])
+    gym_graph.append_rows(str(path), [row])
+    with open(path, newline="", encoding="utf-8") as f:
+        lines = list(csv.reader(f))
+    assert lines[0] == gym_graph.CSV_COLUMNS      # one header
+    assert len(lines) == 3                          # header + 2 data rows
+
+
+def test_append_rows_creates_missing_dir(tmp_path):
+    path = tmp_path / "nested" / "data" / "counts.csv"
+    row = {c: "" for c in gym_graph.CSV_COLUMNS}
+    gym_graph.append_rows(str(path), [row])
+    assert path.exists()
