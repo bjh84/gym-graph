@@ -1,6 +1,7 @@
 import csv
 import json
 import os
+from datetime import datetime, timedelta
 import gym_graph
 
 SAMPLE = os.path.join(os.path.dirname(__file__), "sample_counts.json")
@@ -73,3 +74,31 @@ def test_append_rows_creates_missing_dir(tmp_path):
     row = {c: "" for c in gym_graph.CSV_COLUMNS}
     gym_graph.append_rows(str(path), [row])
     assert path.exists()
+
+
+def test_window_expired_true_after_run_days():
+    earliest = datetime(2026, 7, 21, 12, 0, 0)
+    now = earliest + timedelta(days=7, seconds=1)
+    assert gym_graph.window_expired(earliest, now) is True
+
+
+def test_window_expired_false_within_window():
+    earliest = datetime(2026, 7, 21, 12, 0, 0)
+    now = earliest + timedelta(days=6, hours=23)
+    assert gym_graph.window_expired(earliest, now) is False
+
+
+def test_window_expired_none_earliest_is_false():
+    assert gym_graph.window_expired(None, datetime(2026, 7, 30)) is False
+
+
+def test_earliest_timestamp_reads_first_data_row(tmp_path):
+    path = tmp_path / "counts.csv"
+    row = {c: "" for c in gym_graph.CSV_COLUMNS}
+    row["timestamp"] = "2026-07-21T12:00:00"
+    gym_graph.append_rows(str(path), [row])
+    assert gym_graph.earliest_timestamp(str(path)) == datetime(2026, 7, 21, 12, 0, 0)
+
+
+def test_earliest_timestamp_missing_file_is_none(tmp_path):
+    assert gym_graph.earliest_timestamp(str(tmp_path / "nope.csv")) is None

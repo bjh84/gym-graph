@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import csv
 import os
+from datetime import datetime, timedelta
 
 API_URL = (
     "https://goboardapi.azurewebsites.net/api/FacilityCount/"
@@ -58,3 +59,21 @@ def append_rows(csv_path, rows):
         if not file_exists:
             writer.writeheader()
         writer.writerows(rows)
+
+
+def earliest_timestamp(csv_path):
+    """Return the datetime of the first data row, or None if unavailable."""
+    if not os.path.exists(csv_path):
+        return None
+    with open(csv_path, newline="", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            return datetime.fromisoformat(row["timestamp"])
+    return None
+
+
+def window_expired(earliest, now, run_days=RUN_DAYS):
+    """True if the collection window (run_days) has elapsed since earliest."""
+    if earliest is None:
+        return False
+    return now - earliest > timedelta(days=run_days)
