@@ -1,7 +1,9 @@
 import csv
+import io
 import json
 import os
 from datetime import datetime, timedelta
+from unittest import mock
 import gym_graph
 
 SAMPLE = os.path.join(os.path.dirname(__file__), "sample_counts.json")
@@ -102,3 +104,14 @@ def test_earliest_timestamp_reads_first_data_row(tmp_path):
 
 def test_earliest_timestamp_missing_file_is_none(tmp_path):
     assert gym_graph.earliest_timestamp(str(tmp_path / "nope.csv")) is None
+
+
+def test_fetch_counts_parses_json():
+    payload = b'[{"LocationName": "X", "LastCount": 1, "TotalCapacity": 2, "IsClosed": false, "FacilityName": "F"}]'
+    fake = io.BytesIO(payload)
+    with mock.patch("gym_graph.urlopen", return_value=fake) as m:
+        data = gym_graph.fetch_counts("http://example.test")
+    assert data[0]["LocationName"] == "X"
+    # verify a Request with User-Agent was used
+    req = m.call_args[0][0]
+    assert req.get_header("User-agent") == gym_graph.USER_AGENT

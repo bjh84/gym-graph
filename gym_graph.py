@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import csv
+import json
 import os
 from datetime import datetime, timedelta
+from urllib.request import Request, urlopen
 
 API_URL = (
     "https://goboardapi.azurewebsites.net/api/FacilityCount/"
@@ -23,6 +25,13 @@ CSV_COLUMNS = [
     "pct_occupancy",
     "is_closed",
 ]
+
+
+def fetch_counts(url=API_URL):
+    """GET the counts API and return decoded JSON (list of records)."""
+    req = Request(url, headers={"User-Agent": USER_AGENT})
+    with urlopen(req, timeout=HTTP_TIMEOUT) as resp:
+        return json.loads(resp.read().decode("utf-8"))
 
 
 def pct_occupancy(last_count, total_capacity):
