@@ -26,3 +26,21 @@ def pct_occupancy(last_count, total_capacity):
     if last_count is None or not total_capacity:
         return None
     return round(last_count / total_capacity * 100, 1)
+
+
+def parse_records(raw, timestamp):
+    """Map API JSON records to CSV row dicts keyed by CSV_COLUMNS."""
+    rows = []
+    for rec in raw:
+        last_count = rec.get("LastCount")
+        total_capacity = rec.get("TotalCapacity")
+        rows.append({
+            "timestamp": timestamp,
+            "location": rec.get("LocationName"),
+            "facility": rec.get("FacilityName"),
+            "last_count": last_count,
+            "total_capacity": total_capacity,
+            "pct_occupancy": pct_occupancy(last_count, total_capacity),
+            "is_closed": rec.get("IsClosed"),
+        })
+    return rows
