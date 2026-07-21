@@ -19,3 +19,10 @@ CSV_COLUMNS = [
     "pct_occupancy",
     "is_closed",
 ]
+
+
+def pct_occupancy(last_count, total_capacity):
+    """Percent occupancy rounded to 1 decimal, or None if capacity unusable."""
+    if last_count is None or not total_capacity:
+        return None
+    return round(last_count / total_capacity * 100, 1)
